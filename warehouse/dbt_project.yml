@@ -18,6 +18,9 @@ clean-targets:
 # Global variables (overridden via --vars during SCD2 replay or incremental backfills)
 vars:
   snapshot_cutoff_ts: "2099-12-31 23:59:59"
+  start_date: null
+  end_date: null
+  lookback_days: 3
 
 models:
   olist_ecommerce_dw:

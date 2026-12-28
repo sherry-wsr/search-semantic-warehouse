@@ -3,7 +3,7 @@
 -- Layer: DWD (dwd schema) — 订单商品明细事实表（最细交易粒度）
 -- Grain: 1 row per (order_id, order_item_id) — 一行一个订单商品项 (112,650 rows)
 -- Primary Key: order_item_sk = md5(order_id || '|' || order_item_id)
--- Partition / Incremental Key: order_purchase_date (阶段 2 升级为按日 delete+insert 增量模型)
+-- Partition / Incremental Key: order_purchase_date (按日 delete+insert 分区覆盖，支持回溯补数)
 -- Cleaning & Anomaly Strategy (只标记不删除，保持交易流水完整可对账):
 --   1. 775 笔无商品项订单（多为 unavailable/canceled）不进入商品项粒度事实表，
 --      在阶段 2 对账时会显式说明订单头与商品项粒度的差异；
@@ -14,12 +14,24 @@
 --   6. 通过 Point-in-Time 区间关联 dim_customers 获取下单当刻的历史客户代理键 customer_sk。
 -- =============================================================================
 
+{{
+    config(
+        materialized='incremental',
+        incremental_strategy='delete+insert',
+        unique_key='order_purchase_date',
+        on_schema_change='sync_all_columns'
+    )
+}}
+
 with items as (
     select * from {{ ref('stg_olist__order_items') }}
 ),
 
 orders as (
-    select * from {{ ref('stg_olist__orders') }}
+    select *
+    from {{ ref('stg_olist__orders') }}
+    -- 将增量/补数日期条件提前下推至订单头表，实现分区裁剪
+    {{ incremental_date_filter('order_purchase_date') }}
 ),
 
 customers_map as (

@@ -3,13 +3,22 @@
 -- Layer: DWD (dwd schema) — 订单支付流水事实表
 -- Grain: 1 row per (order_id, payment_sequential) — 一行一笔支付拆分记录 (103,886 rows)
 -- Primary Key: order_payment_sk = md5(order_id || '|' || payment_sequential)
--- Partition / Incremental Key: order_purchase_date (从关联订单头继承，便于与交易域同分区对齐)
+-- Partition / Incremental Key: order_purchase_date (按日 delete+insert 分区覆盖，与交易域同分区对齐)
 -- Cleaning & Anomaly Strategy:
 --   1. 9 笔 payment_value <= 0（均为 0.00，多为未生效券或 not_defined）-> is_zero_or_negative_payment；
 --   2. 2 笔信用卡支付 payment_installments = 0（业务上分期数至少为 1）-> is_invalid_installments；
 --   3. 3 笔 payment_type = 'not_defined' -> is_undefined_payment_type；
 --   保留全部原始流水并显式打标，确保阶段 2 订单金额 vs 支付金额财务对账不丢数。
 -- =============================================================================
+
+{{
+    config(
+        materialized='incremental',
+        incremental_strategy='delete+insert',
+        unique_key='order_purchase_date',
+        on_schema_change='sync_all_columns'
+    )
+}}
 
 with payments as (
     select * from {{ ref('stg_olist__order_payments') }}
@@ -23,6 +32,8 @@ orders as (
         order_purchase_date,
         order_purchase_ts
     from {{ ref('stg_olist__orders') }}
+    -- 将增量/补数日期条件提前下推至订单头表
+    {{ incremental_date_filter('order_purchase_date') }}
 ),
 
 customers_map as (
