@@ -47,7 +47,8 @@ base_joined as (
         i.order_id,
         i.order_item_id,
 
-        -- 2. 一致性维度外键
+        -- 2. 一致性维度外键（含 dim_date.date_key 补全星型模型）
+        cast(strftime(o.order_purchase_date, '%Y%m%d') as integer) as order_date_key,
         o.customer_id,
         cm.customer_unique_id,
         i.product_id,

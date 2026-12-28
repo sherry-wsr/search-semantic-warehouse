@@ -39,7 +39,8 @@ joined as (
         p.order_id,
         p.payment_sequential,
 
-        -- 2. 订单与客户上下文
+        -- 2. 订单与客户上下文（含 dim_date.date_key 补全星型模型）
+        cast(strftime(o.order_purchase_date, '%Y%m%d') as integer) as order_date_key,
         o.customer_id,
         cm.customer_unique_id,
         o.order_status,

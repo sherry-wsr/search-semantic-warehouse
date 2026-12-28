@@ -11,6 +11,13 @@ models:
     columns:
       - name: order_item_sk
         tests: [unique, not_null]
+      - name: order_date_key
+        description: "Foreign key to dim_date.date_key based on order_purchase_date."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
       - name: order_id
         tests: [not_null]
       - name: order_item_id
@@ -54,6 +61,13 @@ models:
     columns:
       - name: order_payment_sk
         tests: [unique, not_null]
+      - name: order_date_key
+        description: "Foreign key to dim_date.date_key based on order_purchase_date."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
       - name: order_id
         tests: [not_null]
       - name: payment_sequential
@@ -79,6 +93,20 @@ models:
     columns:
       - name: order_review_sk
         tests: [unique, not_null]
+      - name: order_date_key
+        description: "Foreign key to dim_date.date_key based on order_purchase_date."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: review_date_key
+        description: "Foreign key to dim_date.date_key based on review_creation_date."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
       - name: review_id
         tests: [not_null]
       - name: order_id

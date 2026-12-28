@@ -55,7 +55,9 @@ final as (
         w.review_id,
         w.order_id,
 
-        -- 2. 订单与客户外键
+        -- 2. 订单、客户与日期外键（同时关联下单日期与评价创建日期维度）
+        cast(strftime(o.order_purchase_date, '%Y%m%d') as integer) as order_date_key,
+        cast(strftime(w.review_creation_date, '%Y%m%d') as integer) as review_date_key,
         o.customer_id,
         cm.customer_unique_id,
         o.order_status,
