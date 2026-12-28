@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: stg_syn_search__requests
+    description: "[SYNTHETIC] Standardized search request view. Grain: 1 row per search_id."
+    columns:
+      - name: search_id
+        tests: [unique, not_null]
+      - name: session_id
+        tests: [not_null]
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_olist__customers')
+              field: customer_id
+      - name: search_ts
+        tests: [not_null]
+      - name: query_category_en
+        tests: [not_null]
+      - name: result_count
+        tests: [not_null]
+      - name: device_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mobile_app', 'mobile_web', 'desktop']
+      - name: is_synthetic
+        tests: [not_null]
+
+  - name: stg_syn_search__impressions
+    description: "[SYNTHETIC] Standardized search result impressions view. Grain: 1 row per (search_id, rank_position)."
+    columns:
+      - name: search_id
+        tests: [not_null]
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_products')
+              field: product_id
+      - name: rank_position
+        tests: [not_null]
+
+  - name: stg_syn_search__clicks
+    description: "[SYNTHETIC] Standardized search click events view. Grain: 1 row per click_id."
+    columns:
+      - name: click_id
+        tests: [unique, not_null]
+      - name: search_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_syn_search__requests')
+              field: search_id
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_products')
+              field: product_id
+      - name: rank_position
+        tests: [not_null]
+      - name: click_ts
+        tests: [not_null]

@@ -1,0 +1,17 @@
+version: 2
+
+sources:
+  - name: syn_search_ods
+    description: >
+      [SYNTHETIC DATA] Deterministic synthetic e-commerce search funnel logs (`seed=42`)
+      ingested as raw VARCHAR tables into DuckDB `ods` schema by `scripts/ingest_search_ods.py`.
+      Every customer_id and product_id references real Olist entities so search facts share
+      conformed dimensions (`dim_date`, `dim_customers`, `dim_products`) with order facts.
+    schema: ods
+    tables:
+      - name: ods_syn_search_requests
+        description: "[SYNTHETIC] Raw search request telemetry (347,321 rows). Grain: 1 row per search_id."
+      - name: ods_syn_search_impressions
+        description: "[SYNTHETIC] Raw search result impression slots (1,983,885 rows). Grain: 1 row per (search_id, rank_position)."
+      - name: ods_syn_search_clicks
+        description: "[SYNTHETIC] Raw search result click events (228,435 rows). Grain: 1 row per click_id."
