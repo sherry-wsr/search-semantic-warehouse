@@ -1,0 +1,97 @@
+version: 2
+
+models:
+  - name: dwd_order_items
+    description: >
+      Order line-item fact table (finest transaction grain).
+      Grain: 1 row per (order_id, order_item_id).
+      Primary Key: order_item_sk.
+      Partition / Incremental Key: order_purchase_date.
+      All anomalies are flagged rather than dropped to preserve financial reconciliation integrity.
+    columns:
+      - name: order_item_sk
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: order_item_id
+        tests: [not_null]
+      - name: customer_sk
+        description: "Point-in-time SCD2 surrogate key linking to dim_customers."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_sk
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_products')
+              field: product_id
+      - name: seller_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_sellers')
+              field: seller_id
+      - name: order_purchase_date
+        tests: [not_null]
+      - name: item_price
+        tests: [not_null]
+      - name: freight_value
+        tests: [not_null]
+      - name: gross_item_amount
+        tests: [not_null]
+      - name: has_any_anomaly
+        tests: [not_null]
+
+  - name: dwd_order_payments
+    description: >
+      Order payment split fact table.
+      Grain: 1 row per (order_id, payment_sequential).
+      Primary Key: order_payment_sk.
+      Partition / Incremental Key: order_purchase_date.
+    columns:
+      - name: order_payment_sk
+        tests: [unique, not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: payment_sequential
+        tests: [not_null]
+      - name: payment_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['credit_card', 'boleto', 'voucher', 'debit_card', 'not_defined']
+      - name: payment_value
+        tests: [not_null]
+      - name: order_purchase_date
+        tests: [not_null]
+      - name: has_any_anomaly
+        tests: [not_null]
+
+  - name: dwd_order_reviews
+    description: >
+      Order review fact table with explicit multi-order shared review_id & latest-per-order flags.
+      Grain: 1 row per (review_id, order_id).
+      Primary Key: order_review_sk.
+      Partition / Incremental Key: review_creation_date.
+    columns:
+      - name: order_review_sk
+        tests: [unique, not_null]
+      - name: review_id
+        tests: [not_null]
+      - name: order_id
+        tests: [not_null]
+      - name: review_score
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5]
+              quote: false
+      - name: is_shared_review_id
+        tests: [not_null]
+      - name: is_latest_order_review
+        tests: [not_null]
+      - name: has_any_anomaly
+        tests: [not_null]

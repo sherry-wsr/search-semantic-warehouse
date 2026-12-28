@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: >
+      SCD Type 2 customer dimension built via dbt snapshot (`snap_dim_customers`) across chronological
+      half-year batches of real Olist repeat-customer address changes.
+      Grain: 1 row per (customer_unique_id, valid_from).
+      Primary Key: customer_sk.
+      Partition / Incremental Key: valid_from.
+    columns:
+      - name: customer_sk
+        description: "Surrogate key uniquely identifying one customer address version (= dbt_scd_id)."
+        tests: [unique, not_null]
+      - name: customer_unique_id
+        description: "Natural key representing one real person across repeat orders."
+        tests: [not_null]
+      - name: customer_zip_code_prefix
+        description: "Zero-padded 5-digit Brazilian zip code prefix."
+        tests: [not_null]
+      - name: customer_region
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Southeast', 'South', 'Northeast', 'Center-West', 'North']
+      - name: valid_from
+        description: "Business effective start timestamp of this address version."
+        tests: [not_null]
+      - name: valid_to
+        description: "Business effective end timestamp ('9999-12-31 23:59:59' for current version)."
+        tests: [not_null]
+      - name: is_current
+        description: "True for the latest active version of each customer_unique_id."
+        tests: [not_null]
+
+  - name: dim_products
+    description: >
+      SCD Type 1 product catalog dimension enriched with standardized English category names
+      and physical dimension anomaly flags.
+      Grain: 1 row per product_id.
+      Primary Key: product_id.
+      Partition / Incremental Key: _loaded_at (full snapshot).
+    columns:
+      - name: product_id
+        tests: [unique, not_null]
+      - name: category_name_pt
+        tests: [not_null]
+      - name: category_name_en
+        tests: [not_null]
+      - name: is_category_missing
+        tests: [not_null]
+      - name: has_invalid_physical_dims
+        tests: [not_null]
+
+  - name: dim_sellers
+    description: >
+      SCD Type 1 seller dimension enriched with deduplicated geolocation centroid coordinates
+      and Brazilian macro-regions.
+      Grain: 1 row per seller_id.
+      Primary Key: seller_id.
+      Partition / Incremental Key: _loaded_at (full snapshot).
+    columns:
+      - name: seller_id
+        tests: [unique, not_null]
+      - name: seller_zip_code_prefix
+        tests: [not_null]
+      - name: seller_region
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Southeast', 'South', 'Northeast', 'Center-West', 'North']
+      - name: has_geo_coordinates
+        tests: [not_null]

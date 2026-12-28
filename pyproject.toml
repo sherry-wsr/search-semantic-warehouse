@@ -1,0 +1,24 @@
+[project]
+name = "olist-ecommerce-dw"
+version = "0.1.0"
+description = "E-commerce Offline Data Warehouse (ODS/DWD/DIM/DWS/ADS) + Synthetic Search Funnel + Semantic Layer NL2SQL"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "dbt-core>=1.9.0,<1.10.0",
+    "dbt-duckdb>=1.9.0,<1.10.0",
+    "duckdb>=1.1.0",
+    "kagglehub>=0.3.0",
+    "pandas>=2.2.0",
+    "pyarrow>=17.0.0",
+    "pyyaml>=6.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.8.0",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"

@@ -1,0 +1,13 @@
+olist_duckdb:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/warehouse.duckdb') }}"
+      threads: 4
+      extensions:
+        - parquet
+    ci:
+      type: duckdb
+      path: "{{ env_var('DUCKDB_PATH', '../data/warehouse_ci.duckdb') }}"
+      threads: 2

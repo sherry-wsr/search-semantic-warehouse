@@ -1,0 +1,28 @@
+version: 2
+
+sources:
+  - name: olist_ods
+    description: >
+      Raw Olist Brazilian E-Commerce tables ingested as-is (all VARCHAR) into DuckDB `ods` schema
+      by `scripts/ingest_ods.py`. No business cleaning is applied in ODS so every downstream layer
+      remains fully replayable.
+    schema: ods
+    tables:
+      - name: ods_olist_customers
+        description: "Raw customer-order mapping records (99,441 rows). Grain: 1 row per customer_id (order-level customer token)."
+      - name: ods_olist_orders
+        description: "Raw order headers (99,441 rows). Grain: 1 row per order_id."
+      - name: ods_olist_order_items
+        description: "Raw order line items (112,650 rows). Grain: 1 row per (order_id, order_item_id)."
+      - name: ods_olist_order_payments
+        description: "Raw order payment splits (103,886 rows). Grain: 1 row per (order_id, payment_sequential)."
+      - name: ods_olist_order_reviews
+        description: "Raw customer order reviews (99,224 rows). Grain: 1 row per (review_id, order_id)."
+      - name: ods_olist_products
+        description: "Raw product catalog (32,951 rows). Grain: 1 row per product_id."
+      - name: ods_olist_sellers
+        description: "Raw seller directory (3,095 rows). Grain: 1 row per seller_id."
+      - name: ods_olist_geolocation
+        description: "Raw Brazilian zip-code coordinate samples (1,000,163 rows; contains duplicates and outlier coordinates)."
+      - name: ods_olist_product_category_translation
+        description: "Portuguese-to-English product category mapping (71 rows)."

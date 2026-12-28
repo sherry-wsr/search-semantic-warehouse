@@ -1,0 +1,45 @@
+name: "olist_ecommerce_dw"
+version: "1.0.0"
+config-version: 2
+
+profile: "olist_duckdb"
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+# Global variables (overridden via --vars during SCD2 replay or incremental backfills)
+vars:
+  snapshot_cutoff_ts: "2099-12-31 23:59:59"
+
+models:
+  olist_ecommerce_dw:
+    # Staging: light standardization (type casting, renaming, trimming) on top of raw ODS
+    staging:
+      +schema: stg
+      +materialized: view
+
+    # Intermediate: reusable building blocks (e.g., deduplicated geolocation)
+    intermediate:
+      +schema: int
+      +materialized: ephemeral
+
+    # Marts mapped explicitly to Chinese DW schemas (dwd / dim; dws / ads added in Stage 2)
+    marts:
+      dim:
+        +schema: dim
+        +materialized: table
+      dwd:
+        +schema: dwd
+        +materialized: table
+
+snapshots:
+  olist_ecommerce_dw:
+    +target_schema: snapshots
