@@ -1,0 +1,97 @@
+version: 2
+
+models:
+  - name: dws_trade_daily
+    description: >
+      Daily trade subject summary (incremental delete+insert by order_purchase_date).
+      Grain: 1 row per order_purchase_date.
+      Primary Key: order_purchase_date (1:1 with order_date_key).
+      GMV definition: SUM(item_price + freight_value) excluding canceled & unavailable orders.
+    columns:
+      - name: order_date_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: order_purchase_date
+        tests: [unique, not_null]
+      - name: gmv
+        tests: [not_null]
+      - name: merchandise_gmv
+        tests: [not_null]
+      - name: delivered_gmv
+        tests: [not_null]
+      - name: valid_order_count
+        tests: [not_null]
+
+  - name: dws_fulfillment_daily
+    description: >
+      Daily fulfillment & delivery SLA summary deduplicated to order grain before aggregation
+      (incremental delete+insert by order_purchase_date).
+      Grain: 1 row per order_purchase_date.
+      Primary Key: order_purchase_date.
+    columns:
+      - name: order_date_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: order_purchase_date
+        tests: [unique, not_null]
+      - name: delivered_order_count
+        tests: [not_null]
+      - name: valid_sla_order_count
+        tests: [not_null]
+
+  - name: dws_review_daily
+    description: >
+      Daily review score distribution summary using is_latest_order_review = true
+      to avoid multi-review-per-order inflation (incremental delete+insert by review_creation_date).
+      Grain: 1 row per review_creation_date.
+      Primary Key: review_creation_date.
+    columns:
+      - name: review_date_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: review_creation_date
+        tests: [unique, not_null]
+      - name: reviewed_order_count
+        tests: [not_null]
+
+  - name: dws_order_payment_reconciliation
+    description: >
+      Order-level financial reconciliation between order items gross amount (price + freight)
+      and order payment totals across all 99,441 Olist orders.
+      Grain: 1 row per order_id.
+      Primary Key: order_id.
+    columns:
+      - name: order_id
+        tests: [unique, not_null]
+      - name: order_date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: reconciliation_bucket
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - 'exact_match_within_1cent'
+                - 'minor_rounding_1cent_to_1brl'
+                - 'pay_gt_items_over_1brl'
+                - 'pay_lt_items_over_1brl'
+                - 'no_items_has_payment'
+                - 'has_items_no_payment'
+                - 'no_items_no_payment'
+      - name: is_reconciled
+        tests: [not_null]

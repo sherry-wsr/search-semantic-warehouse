@@ -34,13 +34,16 @@ models:
       +schema: int
       +materialized: ephemeral
 
-    # Marts mapped explicitly to Chinese DW schemas (dwd / dim; dws / ads added in Stage 2)
+    # Marts mapped explicitly to Chinese DW schemas (dwd / dim / dws; ads added next)
     marts:
       dim:
         +schema: dim
         +materialized: table
       dwd:
         +schema: dwd
+        +materialized: table
+      dws:
+        +schema: dws
         +materialized: table
 
 snapshots:
