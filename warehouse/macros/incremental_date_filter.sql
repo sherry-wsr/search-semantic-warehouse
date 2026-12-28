@@ -13,10 +13,11 @@
     3. 全量刷新模式（--full-refresh 或首次建表且未传日期区间）：
        不加过滤条件，加载全量历史分区。
 #}
-{% macro incremental_date_filter(date_col) -%}
+{% macro incremental_date_filter(date_col, target_date_col=none) -%}
     {%- set start_date = var('start_date', none) -%}
     {%- set end_date = var('end_date', none) -%}
     {%- set lookback_days = var('lookback_days', 3) | int -%}
+    {%- set tgt_col = target_date_col if target_date_col is not none else date_col -%}
 
     {%- if start_date is not none or end_date is not none -%}
         where 1 = 1
@@ -28,7 +29,7 @@
         {%- endif %}
     {%- elif is_incremental() -%}
         where {{ date_col }} >= (
-            select coalesce(max({{ date_col }}), date '1900-01-01') - interval '{{ lookback_days }}' day
+            select coalesce(max({{ tgt_col }}), date '1900-01-01') - interval '{{ lookback_days }}' day
             from {{ this }}
         )
     {%- endif -%}

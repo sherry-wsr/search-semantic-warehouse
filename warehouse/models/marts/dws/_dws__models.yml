@@ -95,3 +95,43 @@ models:
                 - 'no_items_no_payment'
       - name: is_reconciled
         tests: [not_null]
+
+  - name: dws_syn_search_funnel_daily
+    description: >
+      [SYNTHETIC SEARCH x REAL OLIST] Daily search funnel & cross-domain search-to-order
+      attribution summary (incremental delete+insert by biz_date).
+      Search funnel rates (CTR, zero-result rate, no-click rate, CVR) use search_date cohort;
+      cross-domain penetration & GMV share align on order_purchase_date to prevent midnight drift.
+      Grain: 1 row per biz_date.
+      Primary Key: biz_date.
+    columns:
+      - name: date_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: biz_date
+        tests: [unique, not_null]
+      - name: search_request_count
+        tests: [not_null]
+      - name: search_attributed_gmv
+        tests: [not_null]
+      - name: is_synthetic
+        tests: [not_null]
+
+  - name: dws_syn_search_rank_ctr
+    description: >
+      [SYNTHETIC DATA] Search result rank position bias summary (Rank 1..8 impression CTR and conversion).
+      Grain: 1 row per rank_position.
+      Primary Key: rank_position.
+    columns:
+      - name: rank_position
+        tests: [unique, not_null]
+      - name: impression_count
+        tests: [not_null]
+      - name: position_ctr
+        tests: [not_null]
+      - name: is_synthetic
+        tests: [not_null]
