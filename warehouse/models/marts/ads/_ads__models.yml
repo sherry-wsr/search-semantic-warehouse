@@ -1,0 +1,95 @@
+version: 2
+
+models:
+  - name: ads_category_topn
+    description: >
+      English-standardized product category leaderboard & operating scorecard.
+      Grain: 1 row per category_name_en (74 categories, 0 Portuguese leftovers).
+      Primary Key: category_name_en.
+      Filter: valid orders (order_status NOT IN ('canceled', 'unavailable')).
+    columns:
+      - name: category_name_en
+        description: "Standardized English product category name from dim_products."
+        tests: [unique, not_null]
+      - name: gmv_rank
+        description: "Dense rank by GMV descending (1 = highest GMV category)."
+        tests: [unique, not_null]
+      - name: gmv
+        description: "Gross Merchandise Value = SUM(item_price + freight_value) for valid orders."
+        tests: [not_null]
+      - name: gmv_share_pct
+        description: "Category GMV divided by total marketplace valid GMV."
+        tests: [not_null]
+      - name: is_top10_gmv
+        tests: [not_null]
+
+  - name: ads_customer_cohort_retention
+    description: >
+      Monthly customer cohort retention & cumulative LTV matrix by natural person (customer_unique_id).
+      Grain: 1 row per (cohort_month, months_since_first_order).
+      Primary Key: cohort_period_sk.
+      Filter: valid orders (order_status NOT IN ('canceled', 'unavailable')).
+    columns:
+      - name: cohort_period_sk
+        tests: [unique, not_null]
+      - name: cohort_month
+        description: "Month of the customer's first valid purchase (YYYY-MM)."
+        tests: [not_null]
+      - name: months_since_first_order
+        description: "Age in months since first purchase (0 = acquisition month, 1 = M+1, ...)."
+        tests: [not_null]
+      - name: cohort_size
+        description: "Distinct natural persons acquired in cohort_month."
+        tests: [not_null]
+      - name: retention_rate
+        description: "retained_customers / cohort_size."
+        tests: [not_null]
+      - name: ltv_to_date
+        description: "cumulative_cohort_gmv / cohort_size up through this cohort age."
+        tests: [not_null]
+
+  - name: ads_seller_performance
+    description: >
+      Seller performance scorecard across trade, fulfillment SLA, and customer review quality.
+      Grain: 1 row per seller_id (3,095 sellers).
+      Primary Key: seller_id.
+      Filter: valid orders for sales/SLA/review aggregations; all dim_sellers preserved via LEFT JOIN.
+    columns:
+      - name: seller_id
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dim_sellers')
+              field: seller_id
+      - name: gmv
+        tests: [not_null]
+      - name: seller_gmv_rank
+        tests: [unique, not_null]
+      - name: seller_tier
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Top 5%', 'Tier 1 (Top 20%)', 'Tier 2 (Mid)', 'Long Tail', 'No Valid Sales']
+
+  - name: ads_regional_sales
+    description: >
+      Regional & state-level sales, freight share, delivery speed, and review scorecard
+      attributed via point-in-time SCD2 dim_customers.customer_sk.
+      Grain: 1 row per customer_state (27 Brazilian states).
+      Primary Key: customer_state.
+      Filter: valid orders (order_status NOT IN ('canceled', 'unavailable')).
+    columns:
+      - name: customer_state
+        tests: [unique, not_null]
+      - name: customer_region
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Southeast', 'South', 'Northeast', 'Center-West', 'North']
+      - name: state_gmv_rank
+        tests: [unique, not_null]
+      - name: gmv
+        tests: [not_null]
+      - name: gmv_share_pct
+        tests: [not_null]
