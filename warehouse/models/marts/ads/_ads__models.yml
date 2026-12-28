@@ -93,3 +93,49 @@ models:
         tests: [not_null]
       - name: gmv_share_pct
         tests: [not_null]
+
+  - name: ads_syn_search_funnel_monthly
+    description: >
+      [SYNTHETIC SEARCH x REAL OLIST] Monthly search funnel (CTR, zero-result rate, no-click rate,
+      search CVR) and cross-domain search penetration / search-attributed GMV share scorecard.
+      Grain: 1 row per year_month.
+      Primary Key: year_month.
+    columns:
+      - name: year_month
+        tests: [unique, not_null]
+      - name: search_request_count
+        tests: [not_null]
+      - name: search_attributed_gmv
+        tests: [not_null]
+      - name: is_synthetic
+        tests: [not_null]
+
+  - name: ads_syn_search_category_gap
+    description: >
+      [SYNTHETIC SEARCH x REAL OLIST] Cross-domain Category Search Demand vs Actual Sales Gap mart.
+      Joins search demand share, zero-result rate, and search CVR against Olist catalog SKU count,
+      actual GMV share, and search-attributed GMV across all 74 English categories.
+      Grain: 1 row per category_name_en.
+      Primary Key: category_name_en.
+    columns:
+      - name: category_name_en
+        tests: [unique, not_null]
+      - name: opportunity_rank
+        tests: [unique, not_null]
+      - name: catalog_sku_count
+        tests: [not_null]
+      - name: search_request_count
+        tests: [not_null]
+      - name: demand_sales_share_gap
+        tests: [not_null]
+      - name: gap_segment
+        tests:
+          - not_null
+          - accepted_values:
+              values:
+                - 'Supply-Constrained Opportunity'
+                - 'High-Demand Low-Conversion'
+                - 'Core Over-Performing'
+                - 'Balanced'
+      - name: is_synthetic
+        tests: [not_null]

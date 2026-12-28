@@ -43,3 +43,34 @@
 | `ads.ads_customer_cohort_retention` | `(cohort_month, months_since_first_order)` / `cohort_period_sk` | `cohort_size`, `retained_customers`, `retention_rate`, `cohort_period_gmv`, `cumulative_cohort_gmv`, `ltv_to_date` | 以自然人 `customer_unique_id` 首次有效下单月份作为 Cohort；`ltv_to_date = cumulative_cohort_gmv / cohort_size` |
 | `ads.ads_seller_performance` | `seller_id`（3,095 行） | `gmv`, `valid_order_count`, `aov`, `on_time_delivery_rate`, `avg_delivery_days`, `avg_review_score`, `negative_review_rate`, `seller_tier` | 保留全量卖家（含无有效成交卖家标为 `No Valid Sales`）；按 GMV 百分位分 `Top 5%` / `Tier 1` / `Tier 2` / `Long Tail` |
 | `ads.ads_regional_sales` | `customer_state`（27 行） | `customer_region`, `gmv`, `freight_to_gmv_ratio`, `gmv_share_pct`, `aov`, `avg_delivery_days`, `on_time_delivery_rate`, `avg_review_score` | **通过 SCD2 `customer_sk` 历史时点关联 `dim_customers`**，将订单精确归属至下单当刻的州与大区 |
+
+---
+
+## 四、搜索漏斗主题域指标（Stage 3 — 明确标注为合成数据 `SYNTHETIC DATA`）
+
+> 以下所有搜索埋点表均带有 `syn_search_` 前缀与 `is_synthetic = true` 标记，由 [generate_synthetic_search.py](../scripts/generate_synthetic_search.py)（`seed=42`）基于 Olist 真实 `customer_id`/`product_id`/英文品类生成，严格采用通用搜索业务概念。
+
+### 4.1 跨域归因口径（24h 商品级 Last-Click）
+- **匹配条件**：同一自然人（`customer_unique_id`）+ 同一商品（`product_id`）+ 有效订单（`order_status NOT IN ('canceled', 'unavailable')`）+ `order_purchase_ts - INTERVAL '24 hour' <= click_ts <= order_purchase_ts`。
+- **防重复归因**：在 `dwd.dwd_syn_search_order_attribution` 中按 `order_item_sk` 去重取 `click_ts DESC` 最近一次点击（`unique` 约束保证零重复归因）。
+- **时间基准对齐**：
+  - 搜索漏斗比率（CTR / 零结果率 / 无点击率 / Search CVR）按 **`search_date`** 归集；
+  - 跨域渗透率与搜索贡献 GMV 占比按 **`order_purchase_date`** 对齐全站 `dws_trade_daily`，消除跨午夜窗口导致的单日占比 >100% 失真。
+
+### 4.2 搜索漏斗与跨域指标明细
+
+| 指标名称 | 字段名 | 来源表 | 粒度 | 公式 / 口径定义 |
+| :--- | :--- | :--- | :--- | :--- |
+| 零结果率 | `zero_result_rate` | `dws_syn_search_funnel_daily` / `ads_syn_search_funnel_monthly` | 日 / 月 | `COUNT(result_count = 0) / COUNT(*)` |
+| 请求点击率 (Request CTR) | `search_ctr` | 同上 | 日 / 月 | `COUNT(click_count > 0) / COUNT(*)` |
+| 曝光点击率 (Impression CTR) | `impression_ctr` | 同上 | 日 / 月 | `SUM(click_count) / SUM(impression_count)` |
+| 有结果无点击率 | `no_click_rate_with_results` | 同上 | 日 / 月 | `COUNT(result_count > 0 AND click_count = 0) / COUNT(result_count > 0)` |
+| 广义无点击率 | `overall_unclicked_rate` | 同上 | 日 / 月 | `COUNT(click_count = 0) / COUNT(*)` |
+| 搜索请求转化率 (Search CVR) | `search_cvr` | 同上 | 日 / 月 | `COUNT(has_attributed_order) / COUNT(*)` |
+| 点击下单转化率 | `click_to_order_cvr` | 同上 | 日 / 月 | `COUNT(has_attributed_order) / COUNT(click_count > 0)` |
+| 搜索订单渗透率 | `search_order_penetration` | 同上 | 日 / 月（下单日基准） | `search_attributed_order_count / total_site_valid_orders` |
+| 搜索贡献 GMV | `search_attributed_gmv` | `dws_syn_search_funnel_daily` / `ads_syn_search_category_gap` | 日 / 月 / 品类 | 24h Last-Click 归因订单项的 `SUM(gross_item_amount)` |
+| 搜索贡献 GMV 占比 | `search_gmv_share` | 同上 | 日 / 月 / 品类 | `search_attributed_gmv / total_site_gmv` |
+| 坑位点击率 (Position CTR) | `position_ctr` | `dws.dws_syn_search_rank_ctr` | 坑位 (`rank_position` 1..8) | `click_count / impression_count` |
+| 品类供需占比差 | `demand_sales_share_gap` | `ads.ads_syn_search_category_gap` | 英文品类（74 行） | `search_share_pct - gmv_share_pct`（正值表示搜索需求高于实际销售份额） |
+| 单 SKU 承载搜索量 | `searches_per_sku` | `ads.ads_syn_search_category_gap` | 英文品类 | `search_request_count / catalog_sku_count` |

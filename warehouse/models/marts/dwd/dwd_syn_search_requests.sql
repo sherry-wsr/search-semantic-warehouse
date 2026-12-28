@@ -28,7 +28,8 @@
 with requests as (
     select *
     from {{ ref('stg_syn_search__requests') }}
-    {{ incremental_date_filter('search_date') }}
+    -- 24h 归因窗口要求显式增补/追平时额外回看 1 天，确保前夜搜索在次日成单后回填归因 GMV
+    {{ incremental_date_filter('search_date', extra_start_lookback_days=1) }}
 ),
 
 customers_map as (

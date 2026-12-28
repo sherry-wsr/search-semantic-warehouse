@@ -65,6 +65,14 @@ FINGERPRINT_QUERIES: list[tuple[str, str]] = [
         "dws.dws_review_daily",
         "SELECT COUNT(*), COUNT(DISTINCT review_creation_date), CAST(SUM(reviewed_order_count) AS VARCHAR) FROM dws.dws_review_daily",
     ),
+    (
+        "dwd.dwd_syn_search_requests",
+        "SELECT COUNT(*), COUNT(DISTINCT search_id), CAST(SUM(attributed_gmv) AS VARCHAR) FROM dwd.dwd_syn_search_requests",
+    ),
+    (
+        "dws.dws_syn_search_funnel_daily",
+        "SELECT COUNT(*), COUNT(DISTINCT biz_date), CAST(SUM(search_attributed_gmv) AS VARCHAR) FROM dws.dws_syn_search_funnel_daily",
+    ),
 ]
 
 
@@ -113,7 +121,7 @@ def assert_fingerprints_equal(
             mismatches.append(f"{table}: expected {base_fp}, got {cur_fp}")
     if mismatches:
         raise AssertionError(f"[{stage_label}] FAILED:\n  " + "\n  ".join(mismatches))
-    print(f"  [PASS] {stage_label}: all 6 incremental tables match baseline with 0 duplicates.")
+    print(f"  [PASS] {stage_label}: all {len(baseline)} incremental tables match baseline with 0 duplicates.")
 
 
 def main() -> None:

@@ -44,7 +44,8 @@ with search_daily as (
         sum(case when has_attributed_order then 1 else 0 end) as converting_search_count,
         cast(sum(attributed_gmv) as decimal(14, 2)) as search_cohort_attributed_gmv
     from {{ ref('dwd_syn_search_requests') }}
-    {{ incremental_date_filter('search_date', 'biz_date') }}
+    -- 与 24h 归因窗口对齐，追平 start_date 时额外回刷前 1 天以更新前夜搜索的转化数
+    {{ incremental_date_filter('search_date', 'biz_date', extra_start_lookback_days=1) }}
     group by 1, 2
 ),
 
@@ -57,7 +58,7 @@ trade_daily as (
         valid_order_count as total_site_valid_orders,
         unique_buyer_count as total_site_buyers
     from {{ ref('dws_trade_daily') }}
-    {{ incremental_date_filter('order_purchase_date', 'biz_date') }}
+    {{ incremental_date_filter('order_purchase_date', 'biz_date', extra_start_lookback_days=1) }}
 ),
 
 -- 3. 按下单日归集的搜索贡献订单、买家与 GMV（与 trade_daily 同时间基准对齐）
@@ -70,7 +71,7 @@ order_date_attr as (
         count(*) as search_attributed_item_count,
         cast(sum(gross_item_amount) as decimal(14, 2)) as search_attributed_gmv
     from {{ ref('dwd_syn_search_order_attribution') }}
-    {{ incremental_date_filter('order_purchase_date', 'biz_date') }}
+    {{ incremental_date_filter('order_purchase_date', 'biz_date', extra_start_lookback_days=1) }}
     group by 1, 2
 ),
 

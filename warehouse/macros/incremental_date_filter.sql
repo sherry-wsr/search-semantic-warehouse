@@ -13,7 +13,7 @@
     3. 全量刷新模式（--full-refresh 或首次建表且未传日期区间）：
        不加过滤条件，加载全量历史分区。
 #}
-{% macro incremental_date_filter(date_col, target_date_col=none) -%}
+{% macro incremental_date_filter(date_col, target_date_col=none, extra_start_lookback_days=0) -%}
     {%- set start_date = var('start_date', none) -%}
     {%- set end_date = var('end_date', none) -%}
     {%- set lookback_days = var('lookback_days', 3) | int -%}
@@ -22,7 +22,11 @@
     {%- if start_date is not none or end_date is not none -%}
         where 1 = 1
         {%- if start_date is not none %}
+          {%- if extra_start_lookback_days | int > 0 %}
+          and {{ date_col }} >= cast('{{ start_date }}' as date) - interval '{{ extra_start_lookback_days | int }}' day
+          {%- else %}
           and {{ date_col }} >= cast('{{ start_date }}' as date)
+          {%- endif %}
         {%- endif %}
         {%- if end_date is not none %}
           and {{ date_col }} <= cast('{{ end_date }}' as date)
