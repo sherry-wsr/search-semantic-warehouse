@@ -123,3 +123,95 @@ models:
         tests: [not_null]
       - name: has_any_anomaly
         tests: [not_null]
+
+  - name: dwd_syn_search_order_attribution
+    description: >
+      [SYNTHETIC SEARCH x REAL OLIST] Cross-domain 24-hour product-level Last-Click attribution
+      bridge table linking synthetic search clicks to real valid Olist order items.
+      Grain: 1 row per search-attributed order_item_sk (guarantees zero GMV double-attribution).
+      Primary Key: order_item_sk.
+    columns:
+      - name: order_item_sk
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('dwd_order_items')
+              field: order_item_sk
+      - name: order_date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: search_date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: search_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_syn_search__requests')
+              field: search_id
+      - name: click_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_syn_search__clicks')
+              field: click_id
+      - name: product_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_products')
+              field: product_id
+      - name: customer_sk
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_sk
+      - name: is_synthetic
+        tests: [not_null]
+
+  - name: dwd_syn_search_requests
+    description: >
+      [SYNTHETIC DATA] Primary search behavior fact table (incremental delete+insert by search_date).
+      Grain: 1 row per search_id (one search request).
+      Primary Key: search_id.
+      Shares conformed dimensions dim_date, dim_customers (SCD2), and English product categories.
+    columns:
+      - name: search_id
+        tests: [unique, not_null]
+      - name: session_id
+        tests: [not_null]
+      - name: search_date_key
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_date')
+              field: date_key
+      - name: customer_sk
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_sk
+      - name: device_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['mobile_app', 'mobile_web', 'desktop']
+      - name: is_zero_result
+        tests: [not_null]
+      - name: has_click
+        tests: [not_null]
+      - name: is_no_click_with_results
+        tests: [not_null]
+      - name: has_attributed_order
+        tests: [not_null]
+      - name: is_synthetic
+        tests: [not_null]
