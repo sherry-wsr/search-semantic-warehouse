@@ -27,8 +27,7 @@ def _tokenize(text: str) -> list[str]:
     # Chinese character unigrams & bigrams
     zh_runs = re.findall(r"[\u4e00-\u9fff]+", s)
     for run in zh_runs:
-        for ch in run:
-            tokens.append(ch)
+        tokens.extend(run)
         for i in range(len(run) - 1):
             tokens.append(run[i : i + 2])
     return tokens

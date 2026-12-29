@@ -41,7 +41,7 @@ class SemanticCatalog(BaseModel):
 
     @property
     def allowed_table_names(self) -> set[str]:
-        return {name.lower() for name in self.tables.keys()}
+        return {name.lower() for name in self.tables}
 
     def format_metric_explanation(self, metric_names: list[str]) -> str:
         """Render human-readable metric口径 disclosure for NL2SQL responses."""

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import argparse
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -22,8 +22,8 @@ def ingest_search_ods(
     db_path: Path,
     batch_id: str | None = None,
 ) -> dict[str, int]:
-    loaded_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    batch_id = batch_id or f"syn_search_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
+    loaded_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
+    batch_id = batch_id or f"syn_search_{datetime.now(UTC).strftime('%Y%m%d_%H%M%S')}"
 
     req_file = (raw_dir / "syn_search_requests.parquet").resolve()
     imp_file = (raw_dir / "syn_search_impressions.parquet").resolve()

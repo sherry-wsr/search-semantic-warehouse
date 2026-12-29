@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import duckdb
@@ -39,8 +39,8 @@ def ingest_ods(
 ) -> dict[str, int]:
     """Ingest all 9 Olist CSV files into DuckDB `ods` schema as raw VARCHAR tables."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    loaded_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    batch_id = batch_id or datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+    loaded_at = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
+    batch_id = batch_id or datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
 
     missing = [fn for _, fn in ODS_TABLE_MAP if not (raw_dir / fn).exists()]
     if missing:

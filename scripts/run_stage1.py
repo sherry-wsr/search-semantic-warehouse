@@ -18,7 +18,6 @@ import time
 from pathlib import Path
 
 import duckdb
-
 from ingest_ods import ingest_ods
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]

@@ -50,8 +50,8 @@ class SafeDuckDBExecutor:
             timed_out.set()
             try:
                 con.interrupt()
-            except Exception:
-                pass
+            except duckdb.Error:
+                return
 
         timer = threading.Timer(self.timeout_seconds, _interrupt)
         timer.start()

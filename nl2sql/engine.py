@@ -560,7 +560,7 @@ class NL2SQLPipeline:
                 error_code="QUERY_TIMEOUT",
                 error_message=str(exc),
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return NL2SQLResponse(
                 question=question,
                 backend=self.backend,

@@ -1,0 +1,31 @@
+name: Data Warehouse & NL2SQL CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12 and install dependencies
+        run: uv sync --python 3.12 --extra dev
+
+      - name: Lint Python code (ruff)
+        run: uv run ruff check scripts/ nl2sql/ semantic_layer/ tests/
+
+      - name: Run unit tests (pytest — guardrail, semantic catalog, retriever)
+        run: uv run pytest -v
+
+      - name: Run full end-to-end dbt build + dbt test + NL2SQL smoke test on CI fixture
+        run: uv run python scripts/generate_ci_fixture.py --run-pipeline
