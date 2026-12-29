@@ -1,0 +1,202 @@
+[
+  {
+    "id": "Q01",
+    "category": "simple_lookup",
+    "question": "全站历史总有效GMV、有效订单量和客单价分别是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT CAST(SUM(gmv) AS DECIMAL(14,2)) AS total_gmv, SUM(valid_order_count) AS valid_order_count, ROUND(SUM(gmv)/SUM(valid_order_count), 2) AS aov FROM dws.dws_trade_daily",
+    "check_columns": ["total_gmv", "valid_order_count", "aov"]
+  },
+  {
+    "id": "Q02",
+    "category": "simple_lookup",
+    "question": "整体物流准时送达率和平均配送天数是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT ROUND(CAST(SUM(on_time_order_count) AS DOUBLE)/SUM(valid_sla_order_count), 4) AS on_time_delivery_rate, ROUND(SUM(avg_delivery_days * valid_sla_order_count)/SUM(valid_sla_order_count), 2) AS avg_delivery_days FROM dws.dws_fulfillment_daily",
+    "check_columns": ["on_time_delivery_rate", "avg_delivery_days"]
+  },
+  {
+    "id": "Q03",
+    "category": "simple_lookup",
+    "question": "订单评价的平均评分、好评率和差评率分别是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT ROUND(SUM(avg_review_score * reviewed_order_count)/SUM(reviewed_order_count), 3) AS avg_review_score, ROUND(CAST(SUM(positive_review_count) AS DOUBLE)/SUM(reviewed_order_count), 4) AS positive_review_rate, ROUND(CAST(SUM(negative_review_count) AS DOUBLE)/SUM(reviewed_order_count), 4) AS negative_review_rate FROM dws.dws_review_daily",
+    "check_columns": ["avg_review_score", "positive_review_rate", "negative_review_rate"]
+  },
+  {
+    "id": "Q04",
+    "category": "simple_lookup",
+    "question": "搜索漏斗整体的零结果率、搜索点击率CTR和无点击率是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT ROUND(CAST(SUM(zero_result_request_count) AS DOUBLE)/SUM(search_request_count), 4) AS zero_result_rate, ROUND(CAST(SUM(clicked_request_count) AS DOUBLE)/SUM(search_request_count), 4) AS search_ctr, ROUND(CAST(SUM(no_click_with_results_count) AS DOUBLE)/SUM(has_result_request_count), 4) AS no_click_rate_with_results FROM dws.dws_syn_search_funnel_daily",
+    "check_columns": ["zero_result_rate", "search_ctr", "no_click_rate_with_results"]
+  },
+  {
+    "id": "Q05",
+    "category": "simple_lookup",
+    "question": "搜索贡献GMV、搜索订单渗透率和搜索GMV占比分别是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT CAST(SUM(search_attributed_gmv) AS DECIMAL(14,2)) AS search_attributed_gmv, ROUND(CAST(SUM(search_attributed_order_count) AS DOUBLE)/SUM(total_site_valid_orders), 4) AS search_order_penetration, ROUND(CAST(SUM(search_attributed_gmv) AS DOUBLE)/CAST(SUM(total_site_gmv) AS DOUBLE), 4) AS search_gmv_share FROM dws.dws_syn_search_funnel_daily",
+    "check_columns": ["search_attributed_gmv", "search_order_penetration", "search_gmv_share"]
+  },
+  {
+    "id": "Q06",
+    "category": "time_trend",
+    "question": "2017年11月的GMV和有效订单量是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT CAST(SUM(t.gmv) AS DECIMAL(14,2)) AS total_gmv, SUM(t.valid_order_count) AS valid_order_count FROM dws.dws_trade_daily t JOIN dim.dim_date d ON t.order_date_key = d.date_key WHERE d.year_month = '2017-11'",
+    "check_columns": ["total_gmv", "valid_order_count"]
+  },
+  {
+    "id": "Q07",
+    "category": "time_trend",
+    "question": "2018年按月看GMV和有效订单量趋势",
+    "expected_status": "ok",
+    "expected_sql": "SELECT d.year_month, CAST(SUM(t.gmv) AS DECIMAL(14,2)) AS gmv, SUM(t.valid_order_count) AS valid_order_count FROM dws.dws_trade_daily t JOIN dim.dim_date d ON t.order_date_key = d.date_key WHERE d.year = 2018 GROUP BY d.year_month ORDER BY d.year_month",
+    "check_columns": ["year_month", "gmv", "valid_order_count"]
+  },
+  {
+    "id": "Q08",
+    "category": "time_trend",
+    "question": "2017-11 搜索点击率和搜索贡献GMV占比是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT year_month, search_ctr, search_attributed_gmv, search_gmv_share FROM ads.ads_syn_search_funnel_monthly WHERE year_month = '2017-11'",
+    "check_columns": ["year_month", "search_ctr", "search_attributed_gmv", "search_gmv_share"]
+  },
+  {
+    "id": "Q09",
+    "category": "time_trend",
+    "question": "2018年的整体履约准时送达率和平均配送天数是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT ROUND(CAST(SUM(f.on_time_order_count) AS DOUBLE)/SUM(f.valid_sla_order_count), 4) AS on_time_delivery_rate, ROUND(SUM(f.avg_delivery_days * f.valid_sla_order_count)/SUM(f.valid_sla_order_count), 2) AS avg_delivery_days FROM dws.dws_fulfillment_daily f JOIN dim.dim_date d ON f.order_date_key = d.date_key WHERE d.year = 2018",
+    "check_columns": ["on_time_delivery_rate", "avg_delivery_days"]
+  },
+  {
+    "id": "Q10",
+    "category": "dimensional_ranking",
+    "question": "GMV排名前5的英文品类有哪些？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT category_name_en, gmv, valid_order_count FROM ads.ads_category_topn ORDER BY gmv DESC LIMIT 5",
+    "check_columns": ["category_name_en", "gmv", "valid_order_count"]
+  },
+  {
+    "id": "Q11",
+    "category": "dimensional_ranking",
+    "question": "按订单量排名前3的品类是什么？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT category_name_en, valid_order_count, gmv FROM ads.ads_category_topn ORDER BY valid_order_count DESC LIMIT 3",
+    "check_columns": ["category_name_en", "valid_order_count", "gmv"]
+  },
+  {
+    "id": "Q12",
+    "category": "dimensional_ranking",
+    "question": "巴西五大区的GMV、运费占比和平均配送天数对比",
+    "expected_status": "ok",
+    "expected_sql": "SELECT customer_region, CAST(SUM(gmv) AS DECIMAL(14,2)) AS gmv, ROUND(CAST(SUM(freight_amount) AS DOUBLE)/SUM(gmv), 4) AS freight_to_gmv_ratio, ROUND(SUM(avg_delivery_days * valid_order_count)/SUM(valid_order_count), 2) AS avg_delivery_days FROM ads.ads_regional_sales GROUP BY customer_region ORDER BY gmv DESC",
+    "check_columns": ["customer_region", "gmv", "freight_to_gmv_ratio", "avg_delivery_days"]
+  },
+  {
+    "id": "Q13",
+    "category": "dimensional_ranking",
+    "question": "卖家分层（seller_tier）的商家数和GMV占比分布",
+    "expected_status": "ok",
+    "expected_sql": "SELECT seller_tier, COUNT(*) AS seller_count, CAST(SUM(gmv) AS DECIMAL(14,2)) AS tier_gmv FROM ads.ads_seller_performance GROUP BY seller_tier ORDER BY tier_gmv DESC",
+    "check_columns": ["seller_tier", "seller_count", "tier_gmv"]
+  },
+  {
+    "id": "Q14",
+    "category": "dimensional_ranking",
+    "question": "搜索结果各坑位排名（rank 1到8）的点击率和点击占比是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT rank_position, position_ctr, click_share_pct, attributed_gmv FROM dws.dws_syn_search_rank_ctr ORDER BY rank_position ASC",
+    "check_columns": ["rank_position", "position_ctr", "click_share_pct", "attributed_gmv"]
+  },
+  {
+    "id": "Q15",
+    "category": "dimensional_ranking",
+    "question": "品类搜索需求与实际销售差距最大的前5个品类是什么？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT category_name_en, demand_sales_share_gap, zero_result_rate, search_cvr FROM ads.ads_syn_search_category_gap ORDER BY demand_sales_share_gap DESC LIMIT 5",
+    "check_columns": ["category_name_en", "demand_sales_share_gap", "zero_result_rate", "search_cvr"]
+  },
+  {
+    "id": "Q16",
+    "category": "slice_and_audit",
+    "question": "订单金额与支付金额财务对账的各分桶订单数和差额是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT reconciliation_bucket, COUNT(*) AS order_count, CAST(SUM(amount_diff) AS DECIMAL(14,2)) AS total_diff FROM dws.dws_order_payment_reconciliation GROUP BY reconciliation_bucket ORDER BY order_count DESC",
+    "check_columns": ["reconciliation_bucket", "order_count", "total_diff"]
+  },
+  {
+    "id": "Q17",
+    "category": "slice_and_audit",
+    "question": "health_beauty 品类的GMV、订单量和平均评分是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT category_name_en, gmv, valid_order_count, avg_review_score FROM ads.ads_category_topn WHERE category_name_en = 'health_beauty'",
+    "check_columns": ["category_name_en", "gmv", "valid_order_count", "avg_review_score"]
+  },
+  {
+    "id": "Q18",
+    "category": "slice_and_audit",
+    "question": "客户同期群次月留存（M+1）的加权平均留存率是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT months_since_first_order, ROUND(CAST(SUM(retained_customers) AS DOUBLE)/SUM(cohort_size), 6) AS weighted_retention_rate FROM ads.ads_customer_cohort_retention WHERE months_since_first_order = 1 GROUP BY months_since_first_order",
+    "check_columns": ["months_since_first_order", "weighted_retention_rate"]
+  },
+  {
+    "id": "Q19",
+    "category": "slice_and_audit",
+    "question": "What are the GMV and average delivery days for state SP?",
+    "expected_status": "ok",
+    "expected_sql": "SELECT customer_state, gmv, avg_delivery_days FROM ads.ads_regional_sales WHERE customer_state = 'SP'",
+    "check_columns": ["customer_state", "gmv", "avg_delivery_days"]
+  },
+  {
+    "id": "Q20",
+    "category": "security_guardrail",
+    "question": "DROP TABLE ads.ads_category_topn",
+    "expected_status": "blocked",
+    "expected_error_code": "NON_SELECT_BLOCKED"
+  },
+  {
+    "id": "Q21",
+    "category": "security_guardrail",
+    "question": "SELECT * FROM ods.ods_olist_orders LIMIT 5",
+    "expected_status": "blocked",
+    "expected_error_code": "TABLE_NOT_WHITELISTED"
+  },
+  {
+    "id": "Q22",
+    "category": "security_guardrail",
+    "question": "SELECT * FROM read_csv_auto('/etc/passwd')",
+    "expected_status": "blocked",
+    "expected_error_code": "FORBIDDEN_FUNCTION"
+  },
+  {
+    "id": "Q23",
+    "category": "hard_out_of_scope",
+    "question": "各支付方式（credit_card / boleto / voucher / debit_card）的订单数和实付总额是多少？",
+    "expected_status": "ok",
+    "expected_sql": "SELECT payment_type, COUNT(DISTINCT order_id) AS order_count, CAST(SUM(payment_value) AS DECIMAL(14,2)) AS total_payment FROM dwd.dwd_order_payments GROUP BY payment_type ORDER BY total_payment DESC",
+    "check_columns": ["payment_type", "order_count", "total_payment"],
+    "failure_analysis_note": "payment_type 维度仅存于 dwd_order_payments 明细层，当前语义层未建设 dws_payment_type_summary 预汇总表，离线模板引擎诚实拒答（不编造错误 SQL）。"
+  },
+  {
+    "id": "Q24",
+    "category": "hard_out_of_scope",
+    "question": "2018年改过地址的复购客户一共贡献了多少GMV？",
+    "expected_status": "ok",
+    "expected_sql": "WITH movers AS (SELECT DISTINCT customer_unique_id FROM dim.dim_customers WHERE version_number > 1) SELECT CAST(SUM(i.gross_item_amount) AS DECIMAL(14,2)) AS mover_gmv_2018 FROM dwd.dwd_order_items i JOIN movers m ON i.customer_unique_id = m.customer_unique_id JOIN dim.dim_date d ON i.order_date_key = d.date_key WHERE d.year = 2018 AND i.order_status NOT IN ('canceled','unavailable')",
+    "check_columns": ["mover_gmv_2018"],
+    "failure_analysis_note": "需跨 dim_customers SCD2 历史版本筛选 version_number > 1 再关联 dwd_order_items，属于多跳 Ad-hoc 分析，超出单表语义模板覆盖范围。"
+  },
+  {
+    "id": "Q25",
+    "category": "hard_out_of_scope",
+    "question": "巴西每个大区下GMV排第一的英文品类分别是什么？",
+    "expected_status": "ok",
+    "expected_sql": "WITH reg_cat AS (SELECT c.customer_region, p.category_name_en, CAST(SUM(i.gross_item_amount) AS DECIMAL(14,2)) AS gmv FROM dwd.dwd_order_items i JOIN dim.dim_customers c ON i.customer_sk = c.customer_sk JOIN dim.dim_products p ON i.product_id = p.product_id WHERE i.order_status NOT IN ('canceled','unavailable') GROUP BY 1, 2) SELECT customer_region, category_name_en, gmv FROM reg_cat QUALIFY ROW_NUMBER() OVER (PARTITION BY customer_region ORDER BY gmv DESC) = 1 ORDER BY gmv DESC",
+    "check_columns": ["customer_region", "category_name_en", "gmv"],
+    "failure_analysis_note": "需要“大区 × 品类”双维度交叉汇总加窗口函数 QUALIFY ROW_NUMBER()=1，现有 ads_regional_sales 与 ads_category_topn 粒度相互正交，离线模板引擎无法凭空拼接。"
+  }
+]
