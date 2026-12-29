@@ -1,0 +1,304 @@
+# =============================================================================
+# Semantic Layer — Whitelisted Table & Schema Catalog
+# Only tables explicitly registered in `allowed_tables` are queryable by NL2SQL.
+# Raw `ods.*` and internal `snapshots.*` tables are strictly excluded.
+# =============================================================================
+version: "1.0"
+
+allowed_tables:
+  # ------------------------- ADS Application Marts -------------------------
+  ads.ads_category_topn:
+    layer: ads
+    domain: trade
+    is_synthetic: false
+    grain: "1 row per category_name_en (74 standardized English categories)"
+    primary_key: category_name_en
+    description: "Product category GMV leaderboard, order count, AOV, review score, and on-time delivery rate."
+    columns:
+      gmv_rank: "Rank by valid GMV descending (1 = highest)"
+      order_count_rank: "Rank by valid order count descending"
+      category_name_en: "Standardized English product category name (e.g. health_beauty, watches_gifts)"
+      gmv: "Valid GMV = SUM(item_price + freight_value) excluding canceled/unavailable orders"
+      merchandise_gmv: "Pure product price GMV excluding freight"
+      freight_amount: "Total freight amount"
+      delivered_gmv: "GMV of delivered orders only"
+      gmv_share_pct: "Category GMV share of total marketplace valid GMV (0..1)"
+      valid_order_count: "Distinct valid orders containing this category"
+      valid_item_count: "Valid line items sold"
+      unique_buyer_count: "Distinct natural persons (customer_unique_id)"
+      avg_item_price: "Average item price (BRL)"
+      aov: "Average Order Value = gmv / valid_order_count (BRL)"
+      avg_review_score: "Order-deduped average review score (1..5)"
+      on_time_delivery_rate: "Order-deduped on-time delivery rate (0..1)"
+      is_top10_gmv: "Boolean flag for Top 10 GMV categories"
+      is_top20_gmv: "Boolean flag for Top 20 GMV categories"
+
+  ads.ads_customer_cohort_retention:
+    layer: ads
+    domain: retention
+    is_synthetic: false
+    grain: "1 row per (cohort_month, months_since_first_order)"
+    primary_key: cohort_period_sk
+    description: "Monthly customer cohort retention rate and cumulative LTV by natural person (customer_unique_id)."
+    columns:
+      cohort_period_sk: "Surrogate key (cohort_month|M<age>)"
+      cohort_month: "Customer first valid purchase month (YYYY-MM)"
+      order_month: "Activity month (YYYY-MM)"
+      months_since_first_order: "Cohort age in months (0 = acquisition month, 1 = M+1, ...)"
+      cohort_size: "Distinct natural persons acquired in cohort_month"
+      retained_customers: "Distinct buyers active in this age month"
+      retention_rate: "retained_customers / cohort_size (0..1)"
+      cohort_period_orders: "Valid orders placed in this age month"
+      cohort_period_gmv: "Valid GMV generated in this age month"
+      cumulative_cohort_gmv: "Cumulative GMV from M0 through this age month"
+      ltv_to_date: "cumulative_cohort_gmv / cohort_size (BRL)"
+
+  ads.ads_seller_performance:
+    layer: ads
+    domain: seller
+    is_synthetic: false
+    grain: "1 row per seller_id (3,095 sellers)"
+    primary_key: seller_id
+    description: "Seller trade, delivery SLA, review quality scorecard and GMV tier segmentation."
+    columns:
+      seller_id: "Unique seller identifier"
+      seller_city: "Seller city"
+      seller_state: "Seller Brazilian state code (2-letter)"
+      seller_region: "Seller Brazilian macro-region (Southeast/South/Northeast/Center-West/North)"
+      active_sale_days: "Distinct days with valid sales"
+      valid_order_count: "Distinct valid orders fulfilled"
+      valid_item_count: "Valid line items sold"
+      gmv: "Valid GMV (BRL)"
+      aov: "Average order value (BRL)"
+      delivered_order_count: "Delivered orders"
+      on_time_delivery_rate: "On-time delivery rate (0..1)"
+      avg_delivery_days: "Average delivery lead time in days"
+      reviewed_order_count: "Orders with customer reviews"
+      avg_review_score: "Average review score (1..5)"
+      negative_review_rate: "Share of 1-2 star reviews (0..1)"
+      seller_gmv_rank: "Rank by GMV descending"
+      seller_tier: "GMV percentile tier: Top 5%, Tier 1 (Top 20%), Tier 2 (Mid), Long Tail, No Valid Sales"
+
+  ads.ads_regional_sales:
+    layer: ads
+    domain: regional
+    is_synthetic: false
+    grain: "1 row per customer_state (27 Brazilian states, attributed via SCD2 customer_sk)"
+    primary_key: customer_state
+    description: "Regional and state-level GMV, freight share, delivery speed, and review scorecard using historical SCD2 attribution."
+    columns:
+      state_gmv_rank: "Rank by GMV descending (1 = SP)"
+      customer_region: "Brazilian macro-region (Southeast, South, Northeast, Center-West, North)"
+      customer_state: "2-letter Brazilian state code (e.g. SP, RJ, MG)"
+      valid_order_count: "Distinct valid orders"
+      unique_buyer_count: "Distinct natural persons"
+      valid_item_count: "Valid items sold"
+      gmv: "Valid GMV (BRL)"
+      merchandise_gmv: "Pure product GMV"
+      freight_amount: "Total freight (BRL)"
+      freight_to_gmv_ratio: "freight_amount / gmv (0..1)"
+      gmv_share_pct: "State GMV share of total marketplace GMV (0..1)"
+      aov: "Average Order Value (BRL)"
+      avg_delivery_days: "Average delivery lead time (days)"
+      on_time_delivery_rate: "On-time delivery rate (0..1)"
+      avg_review_score: "Average review score (1..5)"
+
+  ads.ads_syn_search_funnel_monthly:
+    layer: ads
+    domain: search_funnel
+    is_synthetic: true
+    grain: "1 row per year_month (YYYY-MM)"
+    primary_key: year_month
+    description: "[SYNTHETIC SEARCH x REAL OLIST] Monthly search funnel (CTR, zero-result, no-click, CVR) and cross-domain search penetration / GMV share."
+    columns:
+      year_month: "Calendar month (YYYY-MM)"
+      search_request_count: "Total synthetic search requests"
+      search_session_count: "Distinct search sessions"
+      searching_customer_count: "Distinct natural persons who searched"
+      zero_result_rate: "Share of search requests returning 0 results (0..1)"
+      search_ctr: "Share of search requests with >= 1 click (0..1)"
+      no_click_rate_with_results: "Share of non-zero-result searches with 0 clicks (0..1)"
+      overall_unclicked_rate: "Share of all searches with 0 clicks (0..1)"
+      impression_ctr: "Total clicks / total impressions (0..1)"
+      search_cvr: "Share of searches converting to a 24h last-click order (0..1)"
+      click_to_order_cvr: "Share of clicked searches converting to an order (0..1)"
+      total_site_valid_orders: "Total valid Olist orders placed in month"
+      search_attributed_order_count: "Orders attributed to a search click within 24h"
+      search_order_penetration: "search_attributed_order_count / total_site_valid_orders (0..1)"
+      total_site_gmv: "Total valid Olist GMV (BRL)"
+      search_attributed_gmv: "24h last-click search-attributed GMV (BRL)"
+      search_gmv_share: "search_attributed_gmv / total_site_gmv (0..1)"
+      is_synthetic: "Always true (synthetic search telemetry)"
+
+  ads.ads_syn_search_category_gap:
+    layer: ads
+    domain: cross_domain_search
+    is_synthetic: true
+    grain: "1 row per category_name_en (74 English categories)"
+    primary_key: category_name_en
+    description: "[SYNTHETIC SEARCH x REAL OLIST] Category search demand share vs actual Olist GMV share and SKU supply gap."
+    columns:
+      opportunity_rank: "Rank by demand_sales_share_gap descending (1 = biggest unmet search demand gap)"
+      category_name_en: "Standardized English product category name"
+      catalog_sku_count: "Distinct SKUs listed in Olist catalog"
+      search_request_count: "Synthetic search requests targeting this category"
+      search_share_pct: "Category share of all search requests (0..1)"
+      zero_result_rate: "Zero-result rate in this category (0..1)"
+      search_ctr: "Search request CTR (0..1)"
+      no_click_rate_with_results: "No-click rate among non-zero searches (0..1)"
+      search_cvr: "Search request CVR (0..1)"
+      valid_order_count: "Actual Olist valid orders"
+      gmv: "Actual Olist valid GMV (BRL)"
+      gmv_share_pct: "Actual Olist GMV share (0..1)"
+      search_attributed_order_count: "Orders attributed to search"
+      search_attributed_gmv: "Search-attributed GMV (BRL)"
+      search_gmv_share: "Search-attributed GMV / category GMV (0..1)"
+      demand_sales_share_gap: "search_share_pct - gmv_share_pct (positive = demand exceeds sales share)"
+      searches_per_sku: "search_request_count / catalog_sku_count"
+      gap_segment: "Supply-Constrained Opportunity | High-Demand Low-Conversion | Core Over-Performing | Balanced"
+      is_synthetic: "Always true"
+
+  # ------------------------- DWS Subject Summaries -------------------------
+  dws.dws_trade_daily:
+    layer: dws
+    domain: trade
+    is_synthetic: false
+    grain: "1 row per order_purchase_date"
+    primary_key: order_purchase_date
+    description: "Daily trade summary: GMV, merchandise GMV, freight, delivered GMV, valid orders, and AOV."
+    columns:
+      order_date_key: "FK to dim_date.date_key (YYYYMMDD)"
+      order_purchase_date: "Order purchase date"
+      gmv: "Valid GMV (BRL)"
+      merchandise_gmv: "Pure product GMV (BRL)"
+      freight_amount: "Freight amount (BRL)"
+      delivered_gmv: "Delivered-only GMV (BRL)"
+      valid_order_count: "Distinct valid orders"
+      delivered_order_count: "Distinct delivered orders"
+      valid_item_count: "Valid line items"
+      unique_buyer_count: "Distinct daily buyers"
+      aov: "Daily AOV = gmv / valid_order_count"
+
+  dws.dws_fulfillment_daily:
+    layer: dws
+    domain: fulfillment
+    is_synthetic: false
+    grain: "1 row per order_purchase_date (order-deduped)"
+    primary_key: order_purchase_date
+    description: "Daily fulfillment SLA summary: delivery lead time (avg/median/p90) and on-time delivery rate."
+    columns:
+      order_date_key: "FK to dim_date.date_key"
+      order_purchase_date: "Order purchase date"
+      delivered_order_count: "Delivered orders"
+      valid_sla_order_count: "Orders with valid delivery SLA timestamps"
+      on_time_order_count: "Orders delivered on or before estimated date"
+      late_order_count: "Orders delivered after estimated date"
+      on_time_delivery_rate: "on_time_order_count / valid_sla_order_count"
+      avg_delivery_days: "Average delivery lead time (days)"
+      median_delivery_days: "Median delivery lead time (days)"
+      p90_delivery_days: "P90 delivery lead time (days)"
+      avg_delay_days: "Average actual minus estimated days"
+
+  dws.dws_review_daily:
+    layer: dws
+    domain: review
+    is_synthetic: false
+    grain: "1 row per review_creation_date (order-deduped latest review)"
+    primary_key: review_creation_date
+    description: "Daily customer review score distribution (1-5 stars), positive/negative review rates."
+    columns:
+      review_date_key: "FK to dim_date.date_key"
+      review_creation_date: "Review survey creation date"
+      raw_review_row_count: "Total raw review rows"
+      reviewed_order_count: "Order-deduped reviewed orders"
+      avg_review_score: "Average review score (1..5)"
+      score_1_count: "1-star count"
+      score_2_count: "2-star count"
+      score_3_count: "3-star count"
+      score_4_count: "4-star count"
+      score_5_count: "5-star count"
+      positive_review_count: "4-5 star count"
+      negative_review_count: "1-2 star count"
+      positive_review_rate: "4-5 star share"
+      negative_review_rate: "1-2 star share"
+
+  dws.dws_order_payment_reconciliation:
+    layer: dws
+    domain: reconciliation
+    is_synthetic: false
+    grain: "1 row per order_id (99,441 total Olist orders)"
+    primary_key: order_id
+    description: "Order-level financial reconciliation comparing order item gross amount vs payment total."
+    columns:
+      order_id: "Order identifier"
+      order_date_key: "FK to dim_date.date_key"
+      order_purchase_date: "Order purchase date"
+      order_status: "Order status"
+      items_gross_amount: "SUM(item_price + freight_value)"
+      payment_total_amount: "SUM(payment_value)"
+      amount_diff: "payment_total_amount - items_gross_amount"
+      reconciliation_bucket: "Reconciliation category"
+      is_reconciled: "True when has_items, has_payments, and abs(diff) <= 0.01"
+
+  dws.dws_syn_search_funnel_daily:
+    layer: dws
+    domain: search_funnel
+    is_synthetic: true
+    grain: "1 row per biz_date"
+    primary_key: biz_date
+    description: "[SYNTHETIC SEARCH x REAL OLIST] Daily search funnel and order-date-aligned search penetration/GMV share."
+    columns:
+      date_key: "FK to dim_date.date_key"
+      biz_date: "Business date"
+      search_request_count: "Daily search requests"
+      zero_result_request_count: "Daily zero-result searches"
+      has_result_request_count: "Daily non-zero-result searches"
+      clicked_request_count: "Daily clicked searches"
+      no_click_with_results_count: "Daily non-zero-result searches with 0 clicks"
+      total_impressions: "Daily impressions"
+      total_clicks: "Daily clicks"
+      converting_search_count: "Daily searches converting within 24h"
+      total_site_valid_orders: "Daily valid Olist orders"
+      total_site_gmv: "Daily valid Olist GMV"
+      search_attributed_order_count: "Daily orders attributed to search"
+      search_attributed_gmv: "Daily GMV attributed to search"
+      zero_result_rate: "Daily zero-result rate"
+      search_ctr: "Daily search request CTR"
+      search_cvr: "Daily search request CVR"
+      search_order_penetration: "Daily search order penetration"
+      search_gmv_share: "Daily search GMV share"
+
+  dws.dws_syn_search_rank_ctr:
+    layer: dws
+    domain: search_funnel
+    is_synthetic: true
+    grain: "1 row per rank_position (1..8)"
+    primary_key: rank_position
+    description: "[SYNTHETIC DATA] Search rank position bias summary (Rank 1..8 CTR, click share, attributed GMV)."
+    columns:
+      rank_position: "Displayed rank slot (1..8)"
+      impression_count: "Total impressions at rank"
+      click_count: "Total clicks at rank"
+      position_ctr: "click_count / impression_count"
+      click_share_pct: "Share of all clicks captured at this rank"
+      attributed_order_count: "Orders attributed to clicks at this rank"
+      attributed_gmv: "GMV attributed to clicks at this rank"
+
+  # ------------------------- Conformed Dimensions -------------------------
+  dim.dim_date:
+    layer: dim
+    domain: shared
+    is_synthetic: false
+    grain: "1 row per calendar date (2016-01-01..2019-12-31)"
+    primary_key: date_key
+    description: "Conformed calendar dimension."
+    columns:
+      date_key: "Integer YYYYMMDD"
+      full_date: "Calendar DATE"
+      year: "Year (2016..2019)"
+      quarter: "Quarter (1..4)"
+      year_quarter: "YYYY-Q#"
+      month: "Month (1..12)"
+      year_month: "YYYY-MM"
+      is_weekend: "Boolean weekend flag"
+      is_brazil_black_friday_week: "Boolean Brazil Black Friday week flag"

@@ -1,0 +1,508 @@
+# =============================================================================
+# Semantic Layer — Structured Metric Dictionary (Single Source of Truth)
+# Used by both the offline semantic-router NL2SQL compiler and LLM prompt RAG.
+# =============================================================================
+version: "1.0"
+
+metrics:
+  - name: gmv
+    display_name_zh: "有效 GMV（成交总额）"
+    display_name_en: "Valid GMV"
+    domain: trade
+    is_synthetic: false
+    aliases:
+      - "gmv"
+      - "成交额"
+      - "销售额"
+      - "交易额"
+      - "总金额"
+      - "营收"
+      - "销售总额"
+      - "总gmv"
+      - "revenue"
+      - "sales"
+      - "gross merchandise value"
+    definition: "有效订单（剔除 canceled 和 unavailable）的 SUM(item_price + freight_value)，单位 BRL。"
+    filter_condition: "order_status NOT IN ('canceled', 'unavailable')"
+    grain: "日（dws_trade_daily）/ 品类（ads_category_topn）/ 州（ads_regional_sales）/ 卖家（ads_seller_performance）"
+    canonical_table: "dws.dws_trade_daily"
+    available_dimensions:
+      - "year"
+      - "year_month"
+      - "year_quarter"
+      - "category_name_en"
+      - "customer_region"
+      - "customer_state"
+      - "seller_tier"
+    sql_templates:
+      total: |
+        SELECT
+            CAST(SUM(t.gmv) AS DECIMAL(14, 2)) AS total_gmv,
+            CAST(SUM(t.merchandise_gmv) AS DECIMAL(14, 2)) AS merchandise_gmv,
+            CAST(SUM(t.freight_amount) AS DECIMAL(14, 2)) AS freight_amount,
+            SUM(t.valid_order_count) AS valid_order_count,
+            ROUND(SUM(t.gmv) / NULLIF(SUM(t.valid_order_count), 0), 2) AS aov
+        FROM dws.dws_trade_daily t
+        INNER JOIN dim.dim_date d ON t.order_date_key = d.date_key
+        {where_clause}
+      by_month: |
+        SELECT
+            d.year_month,
+            CAST(SUM(t.gmv) AS DECIMAL(14, 2)) AS gmv,
+            SUM(t.valid_order_count) AS valid_order_count,
+            ROUND(SUM(t.gmv) / NULLIF(SUM(t.valid_order_count), 0), 2) AS aov
+        FROM dws.dws_trade_daily t
+        INNER JOIN dim.dim_date d ON t.order_date_key = d.date_key
+        {where_clause}
+        GROUP BY d.year_month
+        ORDER BY d.year_month ASC
+      by_year: |
+        SELECT
+            d.year,
+            CAST(SUM(t.gmv) AS DECIMAL(14, 2)) AS gmv,
+            SUM(t.valid_order_count) AS valid_order_count,
+            ROUND(SUM(t.gmv) / NULLIF(SUM(t.valid_order_count), 0), 2) AS aov
+        FROM dws.dws_trade_daily t
+        INNER JOIN dim.dim_date d ON t.order_date_key = d.date_key
+        {where_clause}
+        GROUP BY d.year
+        ORDER BY d.year ASC
+
+  - name: aov
+    display_name_zh: "客单价 (AOV)"
+    display_name_en: "Average Order Value (AOV)"
+    domain: trade
+    is_synthetic: false
+    aliases:
+      - "aov"
+      - "客单价"
+      - "笔单价"
+      - "平均订单金额"
+      - "单均金额"
+      - "average order value"
+    definition: "有效 GMV / 有效订单数（SUM(gmv) / SUM(valid_order_count)），单位 BRL。"
+    filter_condition: "order_status NOT IN ('canceled', 'unavailable') AND valid_order_count > 0"
+    grain: "日 / 月 / 品类 / 地区 / 卖家"
+    canonical_table: "dws.dws_trade_daily"
+    available_dimensions: ["year", "year_month", "category_name_en", "customer_region", "customer_state"]
+    sql_templates:
+      total: |
+        SELECT
+            CAST(SUM(t.gmv) AS DECIMAL(14, 2)) AS total_gmv,
+            SUM(t.valid_order_count) AS valid_order_count,
+            ROUND(SUM(t.gmv) / NULLIF(SUM(t.valid_order_count), 0), 2) AS aov
+        FROM dws.dws_trade_daily t
+        INNER JOIN dim.dim_date d ON t.order_date_key = d.date_key
+        {where_clause}
+
+  - name: fulfillment_sla
+    display_name_zh: "履约配送时长与准时送达率"
+    display_name_en: "Fulfillment Delivery Lead Time & On-Time Rate"
+    domain: fulfillment
+    is_synthetic: false
+    aliases:
+      - "准时率"
+      - "准时送达率"
+      - "履约"
+      - "配送时长"
+      - "物流时效"
+      - "送达天数"
+      - "迟到"
+      - "on-time"
+      - "on time"
+      - "delivery days"
+      - "fulfillment"
+      - "sla"
+    definition: "有效已签收订单（先按 order_id 去重并排除缺签收时间/时间倒挂）的准时送达率与加权平均配送天数。"
+    filter_condition: "order_status = 'delivered' AND delivery_days_actual IS NOT NULL AND NOT is_customer_before_carrier"
+    grain: "下单业务日（dws_fulfillment_daily）"
+    canonical_table: "dws.dws_fulfillment_daily"
+    available_dimensions: ["year", "year_month", "customer_region", "customer_state"]
+    sql_templates:
+      total: |
+        SELECT
+            SUM(f.valid_sla_order_count) AS valid_sla_order_count,
+            SUM(f.on_time_order_count) AS on_time_order_count,
+            ROUND(CAST(SUM(f.on_time_order_count) AS DOUBLE) / NULLIF(SUM(f.valid_sla_order_count), 0), 4) AS on_time_delivery_rate,
+            ROUND(SUM(f.avg_delivery_days * f.valid_sla_order_count) / NULLIF(SUM(f.valid_sla_order_count), 0), 2) AS avg_delivery_days
+        FROM dws.dws_fulfillment_daily f
+        INNER JOIN dim.dim_date d ON f.order_date_key = d.date_key
+        {where_clause}
+      by_month: |
+        SELECT
+            d.year_month,
+            SUM(f.valid_sla_order_count) AS valid_sla_order_count,
+            ROUND(CAST(SUM(f.on_time_order_count) AS DOUBLE) / NULLIF(SUM(f.valid_sla_order_count), 0), 4) AS on_time_delivery_rate,
+            ROUND(SUM(f.avg_delivery_days * f.valid_sla_order_count) / NULLIF(SUM(f.valid_sla_order_count), 0), 2) AS avg_delivery_days
+        FROM dws.dws_fulfillment_daily f
+        INNER JOIN dim.dim_date d ON f.order_date_key = d.date_key
+        {where_clause}
+        GROUP BY d.year_month
+        ORDER BY d.year_month ASC
+
+  - name: review_quality
+    display_name_zh: "评价均分与好差评分布"
+    display_name_en: "Order Review Score & Sentiment Distribution"
+    domain: review
+    is_synthetic: false
+    aliases:
+      - "评分"
+      - "评价"
+      - "好评率"
+      - "差评率"
+      - "满意度"
+      - "星级"
+      - "review"
+      - "review score"
+      - "positive review"
+      - "negative review"
+    definition: "按订单取最新评价（is_latest_order_review = true）的平均分、4-5 星好评率与 1-2 星差评率。"
+    filter_condition: "is_latest_order_review = true"
+    grain: "评价创建日（dws_review_daily）"
+    canonical_table: "dws.dws_review_daily"
+    available_dimensions: ["year", "year_month", "category_name_en"]
+    sql_templates:
+      total: |
+        SELECT
+            SUM(r.reviewed_order_count) AS reviewed_order_count,
+            ROUND(SUM(r.avg_review_score * r.reviewed_order_count) / NULLIF(SUM(r.reviewed_order_count), 0), 3) AS avg_review_score,
+            ROUND(CAST(SUM(r.positive_review_count) AS DOUBLE) / NULLIF(SUM(r.reviewed_order_count), 0), 4) AS positive_review_rate,
+            ROUND(CAST(SUM(r.negative_review_count) AS DOUBLE) / NULLIF(SUM(r.reviewed_order_count), 0), 4) AS negative_review_rate
+        FROM dws.dws_review_daily r
+        INNER JOIN dim.dim_date d ON r.review_date_key = d.date_key
+        {where_clause}
+
+  - name: category_topn
+    display_name_zh: "英文品类 TopN 排行与经营表现"
+    display_name_en: "Category Top-N Leaderboard"
+    domain: trade
+    is_synthetic: false
+    aliases:
+      - "品类"
+      - "类目"
+      - "品类排行"
+      - "品类top"
+      - "热销品类"
+      - "商品分类"
+      - "category"
+      - "top categories"
+      - "health_beauty"
+      - "watches_gifts"
+      - "bed_bath_table"
+    definition: "74 个标准英文品类的有效 GMV、GMV 占比、订单量、客单价、均分与准时送达率排行。"
+    filter_condition: "order_status NOT IN ('canceled', 'unavailable')"
+    grain: "1 行 = 1 英文品类（ads_category_topn）"
+    canonical_table: "ads.ads_category_topn"
+    available_dimensions: ["category_name_en"]
+    sql_templates:
+      topn: |
+        SELECT
+            gmv_rank,
+            category_name_en,
+            gmv,
+            gmv_share_pct,
+            valid_order_count,
+            aov,
+            avg_review_score,
+            on_time_delivery_rate
+        FROM ads.ads_category_topn
+        {where_clause}
+        ORDER BY {order_col} {order_dir}
+        LIMIT {limit_n}
+
+  - name: regional_sales
+    display_name_zh: "巴西大区与各州销售、运费占比及物流表现"
+    display_name_en: "Regional & State Sales Scorecard (SCD2)"
+    domain: regional
+    is_synthetic: false
+    aliases:
+      - "地区"
+      - "大区"
+      - "区域"
+      - "州"
+      - "省份"
+      - "运费占比"
+      - "东南区"
+      - "北区"
+      - "region"
+      - "state"
+      - "regional sales"
+      - "southeast"
+      - "northeast"
+      - "north"
+      - "south"
+      - "center-west"
+    definition: "通过 SCD2 dim_customers.customer_sk 将订单精确归属至下单当刻的州/大区，统计 GMV、运费占比、配送天数与评分。"
+    filter_condition: "order_status NOT IN ('canceled', 'unavailable')"
+    grain: "1 行 = 1 巴西联邦州（27 州，归属 5 大区，ads_regional_sales）"
+    canonical_table: "ads.ads_regional_sales"
+    available_dimensions: ["customer_region", "customer_state"]
+    sql_templates:
+      by_state: |
+        SELECT
+            state_gmv_rank,
+            customer_region,
+            customer_state,
+            valid_order_count,
+            gmv,
+            gmv_share_pct,
+            freight_to_gmv_ratio,
+            avg_delivery_days,
+            on_time_delivery_rate,
+            avg_review_score
+        FROM ads.ads_regional_sales
+        {where_clause}
+        ORDER BY {order_col} {order_dir}
+        LIMIT {limit_n}
+      by_region: |
+        SELECT
+            customer_region,
+            COUNT(*) AS state_count,
+            SUM(valid_order_count) AS valid_order_count,
+            CAST(SUM(gmv) AS DECIMAL(14, 2)) AS gmv,
+            ROUND(CAST(SUM(gmv) AS DOUBLE) / NULLIF((SELECT SUM(gmv) FROM ads.ads_regional_sales), 0), 4) AS gmv_share_pct,
+            ROUND(CAST(SUM(freight_amount) AS DOUBLE) / NULLIF(SUM(gmv), 0), 4) AS freight_to_gmv_ratio,
+            ROUND(SUM(avg_delivery_days * valid_order_count) / NULLIF(SUM(valid_order_count), 0), 2) AS avg_delivery_days
+        FROM ads.ads_regional_sales
+        {where_clause}
+        GROUP BY customer_region
+        ORDER BY gmv DESC
+
+  - name: seller_performance
+    display_name_zh: "卖家分层表现与集中度"
+    display_name_en: "Seller Performance & Tier Concentration"
+    domain: seller
+    is_synthetic: false
+    aliases:
+      - "卖家"
+      - "商家"
+      - "店铺"
+      - "卖家分层"
+      - "头部卖家"
+      - "seller"
+      - "seller tier"
+      - "merchant"
+    definition: "覆盖全量 3,095 位卖家的有效 GMV、订单量、准时率、评价均分与百分位分层（Top 5% / Tier 1 / Tier 2 / Long Tail）。"
+    filter_condition: "order_status NOT IN ('canceled', 'unavailable')；全量卖家 LEFT JOIN 保留"
+    grain: "1 行 = 1 卖家（ads_seller_performance）"
+    canonical_table: "ads.ads_seller_performance"
+    available_dimensions: ["seller_tier", "seller_region", "seller_state"]
+    sql_templates:
+      by_tier: |
+        SELECT
+            seller_tier,
+            COUNT(*) AS seller_count,
+            CAST(SUM(gmv) AS DECIMAL(14, 2)) AS tier_gmv,
+            ROUND(CAST(SUM(gmv) AS DOUBLE) / NULLIF((SELECT SUM(gmv) FROM ads.ads_seller_performance), 0), 4) AS gmv_share_pct,
+            ROUND(AVG(avg_review_score), 3) AS avg_review_score
+        FROM ads.ads_seller_performance
+        GROUP BY seller_tier
+        ORDER BY tier_gmv DESC
+      topn: |
+        SELECT
+            seller_gmv_rank,
+            seller_id,
+            seller_state,
+            seller_tier,
+            valid_order_count,
+            gmv,
+            on_time_delivery_rate,
+            avg_review_score
+        FROM ads.ads_seller_performance
+        {where_clause}
+        ORDER BY seller_gmv_rank ASC
+        LIMIT {limit_n}
+
+  - name: cohort_retention
+    display_name_zh: "客户月度同期群留存与 LTV"
+    display_name_en: "Customer Cohort Retention & Cumulative LTV"
+    domain: retention
+    is_synthetic: false
+    aliases:
+      - "留存"
+      - "留存率"
+      - "同期群"
+      - "复购"
+      - "cohort"
+      - "retention"
+      - "ltv"
+      - "m+1"
+      - "次月留存"
+    definition: "按自然人 customer_unique_id 首单月份划分 Cohort，计算各账龄月留存率（retained_customers / cohort_size）及累计 LTV。"
+    filter_condition: "order_status NOT IN ('canceled', 'unavailable')"
+    grain: "1 行 = (cohort_month, months_since_first_order)（ads_customer_cohort_retention）"
+    canonical_table: "ads.ads_customer_cohort_retention"
+    available_dimensions: ["cohort_month", "months_since_first_order"]
+    sql_templates:
+      by_age: |
+        SELECT
+            months_since_first_order,
+            COUNT(*) AS cohort_count,
+            SUM(cohort_size) AS total_cohort_size,
+            SUM(retained_customers) AS total_retained_customers,
+            ROUND(CAST(SUM(retained_customers) AS DOUBLE) / NULLIF(SUM(cohort_size), 0), 6) AS weighted_retention_rate
+        FROM ads.ads_customer_cohort_retention
+        {where_clause}
+        GROUP BY months_since_first_order
+        ORDER BY months_since_first_order ASC
+
+  - name: payment_reconciliation
+    display_name_zh: "订单金额与支付金额财务勾稽对账"
+    display_name_en: "Order vs Payment Financial Reconciliation"
+    domain: reconciliation
+    is_synthetic: false
+    aliases:
+      - "对账"
+      - "勾稽"
+      - "支付差异"
+      - "金额差异"
+      - "财务对账"
+      - "reconciliation"
+      - "payment diff"
+    definition: "全量 99,441 笔订单逐笔核对 SUM(payment_value) 与 SUM(item_price + freight_value) 的差异分桶统计。"
+    filter_condition: "全量订单头（无状态剔除）"
+    grain: "1 行 = 1 订单（dws_order_payment_reconciliation）"
+    canonical_table: "dws.dws_order_payment_reconciliation"
+    available_dimensions: ["reconciliation_bucket", "order_status"]
+    sql_templates:
+      summary: |
+        SELECT
+            reconciliation_bucket,
+            COUNT(*) AS order_count,
+            CAST(SUM(items_gross_amount) AS DECIMAL(14, 2)) AS items_gross_amount,
+            CAST(SUM(payment_total_amount) AS DECIMAL(14, 2)) AS payment_total_amount,
+            CAST(SUM(amount_diff) AS DECIMAL(14, 2)) AS total_diff
+        FROM dws.dws_order_payment_reconciliation
+        GROUP BY reconciliation_bucket
+        ORDER BY order_count DESC
+
+  - name: search_funnel
+    display_name_zh: "搜索漏斗指标（CTR / 零结果率 / 无点击率 / 搜索 CVR / 搜索渗透率与贡献 GMV）"
+    display_name_en: "Search Funnel & Cross-Domain Attribution KPIs"
+    domain: search_funnel
+    is_synthetic: true
+    aliases:
+      - "搜索漏斗"
+      - "搜索"
+      - "点击率"
+      - "ctr"
+      - "零结果"
+      - "零结果率"
+      - "无点击"
+      - "无点击率"
+      - "搜索转化率"
+      - "cvr"
+      - "搜索渗透率"
+      - "搜索贡献gmv"
+      - "搜索gmv"
+      - "search funnel"
+      - "zero result"
+      - "no click"
+      - "search penetration"
+      - "search gmv"
+    definition: "[合成搜索数据 × 真实 Olist 订单] 24h 商品级 Last-Click 归因：搜索漏斗率按搜索日归集，渗透率与 GMV 占比按下单日基准对齐。"
+    filter_condition: "is_synthetic = true；归因订单过滤 order_status NOT IN ('canceled', 'unavailable')"
+    grain: "日（dws_syn_search_funnel_daily）/ 月（ads_syn_search_funnel_monthly）"
+    canonical_table: "ads.ads_syn_search_funnel_monthly"
+    available_dimensions: ["year_month"]
+    sql_templates:
+      total: |
+        SELECT
+            SUM(f.search_request_count) AS search_request_count,
+            ROUND(CAST(SUM(f.zero_result_request_count) AS DOUBLE) / NULLIF(SUM(f.search_request_count), 0), 4) AS zero_result_rate,
+            ROUND(CAST(SUM(f.clicked_request_count) AS DOUBLE) / NULLIF(SUM(f.search_request_count), 0), 4) AS search_ctr,
+            ROUND(CAST(SUM(f.no_click_with_results_count) AS DOUBLE) / NULLIF(SUM(f.has_result_request_count), 0), 4) AS no_click_rate_with_results,
+            ROUND(CAST(SUM(f.converting_search_count) AS DOUBLE) / NULLIF(SUM(f.search_request_count), 0), 4) AS search_cvr,
+            SUM(f.search_attributed_order_count) AS search_attributed_order_count,
+            ROUND(CAST(SUM(f.search_attributed_order_count) AS DOUBLE) / NULLIF(SUM(f.total_site_valid_orders), 0), 4) AS search_order_penetration,
+            CAST(SUM(f.search_attributed_gmv) AS DECIMAL(14, 2)) AS search_attributed_gmv,
+            ROUND(CAST(SUM(f.search_attributed_gmv) AS DOUBLE) / NULLIF(CAST(SUM(f.total_site_gmv) AS DOUBLE), 0), 4) AS search_gmv_share
+        FROM dws.dws_syn_search_funnel_daily f
+        INNER JOIN dim.dim_date d ON f.date_key = d.date_key
+        {where_clause}
+      by_month: |
+        SELECT
+            year_month,
+            search_request_count,
+            zero_result_rate,
+            search_ctr,
+            no_click_rate_with_results,
+            search_cvr,
+            search_order_penetration,
+            search_attributed_gmv,
+            search_gmv_share
+        FROM ads.ads_syn_search_funnel_monthly
+        {where_clause}
+        ORDER BY year_month ASC
+
+  - name: search_rank_ctr
+    display_name_zh: "搜索坑位排名点击率（Position Bias）"
+    display_name_en: "Search Rank Position CTR Decay"
+    domain: search_funnel
+    is_synthetic: true
+    aliases:
+      - "坑位"
+      - "排名点击率"
+      - "位置衰减"
+      - "排位"
+      - "rank"
+      - "position bias"
+      - "position ctr"
+      - "第一坑位"
+    definition: "[合成搜索数据] 搜索结果坑位 1–8 的曝光量、点击量、坑位点击率（click_count / impression_count）与归因 GMV。"
+    filter_condition: "is_synthetic = true"
+    grain: "1 行 = 1 搜索坑位（rank_position 1..8，dws_syn_search_rank_ctr）"
+    canonical_table: "dws.dws_syn_search_rank_ctr"
+    available_dimensions: ["rank_position"]
+    sql_templates:
+      all: |
+        SELECT
+            rank_position,
+            impression_count,
+            click_count,
+            position_ctr,
+            click_share_pct,
+            attributed_order_count,
+            attributed_gmv
+        FROM dws.dws_syn_search_rank_ctr
+        ORDER BY rank_position ASC
+
+  - name: search_category_gap
+    display_name_zh: "品类搜索需求 vs 实际销售差距"
+    display_name_en: "Category Search Demand vs Actual Sales Gap"
+    domain: cross_domain_search
+    is_synthetic: true
+    aliases:
+      - "供需差距"
+      - "供需缺口"
+      - "搜索需求"
+      - "销售差距"
+      - "招商机会"
+      - "供给不足"
+      - "缺口品类"
+      - "demand gap"
+      - "sales gap"
+      - "supply constrained"
+      - "category gap"
+    definition: "[合成搜索数据 × 真实 Olist 订单] demand_sales_share_gap = search_share_pct - gmv_share_pct（正值越大说明搜索需求越超出当前实际成交份额）。"
+    filter_condition: "is_synthetic = true；覆盖全量 74 个英文品类"
+    grain: "1 行 = 1 英文品类（ads_syn_search_category_gap）"
+    canonical_table: "ads.ads_syn_search_category_gap"
+    available_dimensions: ["category_name_en", "gap_segment"]
+    sql_templates:
+      topn: |
+        SELECT
+            opportunity_rank,
+            category_name_en,
+            catalog_sku_count,
+            search_request_count,
+            search_share_pct,
+            gmv_share_pct,
+            demand_sales_share_gap,
+            zero_result_rate,
+            search_cvr,
+            gap_segment
+        FROM ads.ads_syn_search_category_gap
+        {where_clause}
+        ORDER BY {order_col} {order_dir}
+        LIMIT {limit_n}
